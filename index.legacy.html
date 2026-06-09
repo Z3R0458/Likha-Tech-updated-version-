@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAPIDAID — Emergency Response System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/typescript/5.3.3/typescript.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --red: #E8242A;
+      --red-dark: #A81A1E;
+      --amber: #F59E0B;
+      --green: #16A34A;
+      --surface: #0D0D0D;
+      --surface-2: #161616;
+      --surface-3: #1F1F1F;
+      --border: #2A2A2A;
+      --text: #F2F2F2;
+      --muted: #888;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+
+    body {
+      font-family: 'Barlow', sans-serif;
+      background: var(--surface);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    h1, h2, h3, .label {
+      font-family: 'Barlow Condensed', sans-serif;
+    }
+
+    /* Ticker */
+    .ticker-bar {
+      background: var(--red);
+      overflow: hidden;
+      height: 36px;
+      display: flex;
+      align-items: center;
+    }
+    .ticker-label {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      padding: 0 20px;
+      background: #8B0000;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ticker-scroll {
+      display: flex;
+      animation: ticker 30s linear infinite;
+      white-space: nowrap;
+    }
+    .ticker-scroll span {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 0 32px;
+    }
+    @keyframes ticker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Header */
+    header {
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+    .logo span { color: var(--red); }
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: var(--green);
+      font-family: 'Barlow Condensed', sans-serif;
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.3); }
+    }
+
+    /* Nav */
+    nav {
+      background: var(--surface-2);
+      border-bottom: 2px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      gap: 0;
+    }
+    .nav-btn {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 14px 24px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: var(--red); border-bottom-color: var(--red); }
+
+    /* Main layout */
+    main { padding: 32px; max-width: 1400px; margin: 0 auto; }
+
+    /* Stats bar */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .stat-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 20px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 4px; height: 100%;
+    }
+    .stat-card.critical::before { background: var(--red); }
+    .stat-card.active::before { background: var(--amber); }
+    .stat-card.resolved::before { background: var(--green); }
+    .stat-card.units::before { background: #60A5FA; }
+    .stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .stat-value {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 42px;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-card.critical .stat-value { color: var(--red); }
+    .stat-card.active .stat-value { color: var(--amber); }
+    .stat-card.resolved .stat-value { color: var(--green); }
+    .stat-card.units .stat-value { color: #60A5FA; }
+    .stat-sub { font-size: 12px; color: var(--muted); }
+
+    /* Content layout */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 24px;
+    }
+
+    /* Section titles */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Incident table */
+    .panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .panel-head {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      text-align: left;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+      cursor: pointer;
+    }
+    tbody tr:hover { background: var(--surface-3); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody td {
+      padding: 14px 24px;
+      font-size: 13px;
+    }
+    .incident-id {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .incident-title { font-weight: 500; }
+    .incident-loc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Priority badges */
+    .badge {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 3px 10px;
+      text-transform: uppercase;
+    }
+    .badge-critical { background: rgba(232,36,42,0.15); color: var(--red); border: 1px solid rgba(232,36,42,0.3); }
+    .badge-high { background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+    .badge-medium { background: rgba(96,165,250,0.15); color: #60A5FA; border: 1px solid rgba(96,165,250,0.3); }
+    .badge-low { background: rgba(22,163,74,0.15); color: var(--green); border: 1px solid rgba(22,163,74,0.3); }
+    .badge-active { background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
+    .badge-resolved { background: rgba(22,163,74,0.15); color: var(--green); border: 1px solid rgba(22,163,74,0.3); }
+    .badge-pending { background: rgba(232,36,42,0.15); color: var(--red); border: 1px solid rgba(232,36,42,0.3); }
+    .badge-dispatched { background: rgba(96,165,250,0.15); color: #60A5FA; border: 1px solid rgba(96,165,250,0.3); }
+
+    /* Report form */
+    .form-group { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      font-family: 'Barlow', sans-serif;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--red);
+    }
+    select option { background: var(--surface-3); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* Buttons */
+    .btn {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 12px 24px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--red);
+      color: white;
+    }
+    .btn-primary:hover { background: var(--red-dark); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--text); }
+    .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+    /* Activity feed */
+    .activity-item {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .activity-item:last-child { border-bottom: none; }
+    .activity-icon {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .activity-icon.fire { background: rgba(232,36,42,0.15); }
+    .activity-icon.medical { background: rgba(22,163,74,0.15); }
+    .activity-icon.police { background: rgba(96,165,250,0.15); }
+    .activity-icon.resolve { background: rgba(22,163,74,0.1); }
+    .activity-text { font-size: 13px; line-height: 1.5; }
+    .activity-time { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: 0.05em; }
+
+    /* Map placeholder */
+    .map-box {
+      background: var(--surface-3);
+      height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-top: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .map-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(42,42,42,0.6) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(42,42,42,0.6) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .map-dot {
+      position: absolute;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2px solid;
+      animation: ping 2s ease-in-out infinite;
+    }
+    .map-dot::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      opacity: 0.4;
+      animation: ping 2s ease-in-out infinite 0.3s;
+    }
+    @keyframes ping {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+    }
+    .map-dot.red { background: var(--red); border-color: var(--red); color: var(--red); }
+    .map-dot.amber { background: var(--amber); border-color: var(--amber); color: var(--amber); }
+    .map-dot.blue { background: #60A5FA; border-color: #60A5FA; color: #60A5FA; }
+
+    /* Page sections */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 32px; right: 32px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast {
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--green);
+      padding: 14px 20px;
+      min-width: 280px;
+      font-size: 13px;
+      animation: slideIn 0.3s ease;
+    }
+    .toast.error { border-left-color: var(--red); }
+    .toast-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Supabase config panel */
+    .config-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .config-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    /* Loading */
+    .loading { 
+      display: flex; align-items: center; gap: 10px; 
+      padding: 40px; justify-content: center; color: var(--muted);
+      font-family: 'Barlow Condensed', sans-serif; font-size: 14px;
+      letter-spacing: 0.1em;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid var(--border);
+      border-top-color: var(--red);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Empty state */
+    .empty { padding: 48px; text-align: center; color: var(--muted); }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-text { font-family: 'Barlow Condensed', sans-serif; font-size: 16px; letter-spacing: 0.1em; }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .content-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      main { padding: 16px; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      header { padding: 0 16px; }
+      nav { padding: 0 8px; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- TICKER -->
+<div class="ticker-bar">
+  <div class="ticker-label">⚠ LIVE FEED</div>
+  <div style="overflow:hidden;flex:1;">
+    <div class="ticker-scroll" id="ticker">
+      <span>🔴 CRITICAL: Structure fire at Rizal Ave — Units dispatched</span>
+      <span>🟡 ACTIVE: Multi-vehicle accident, EDSA Northbound</span>
+      <span>🟢 RESOLVED: Medical emergency at BGC — Patient stabilized</span>
+      <span>🔴 CRITICAL: Flooding reported at Pasig River banks</span>
+      <span>🟡 ACTIVE: Power outage affecting 3 barangays in Makati</span>
+      <span>📡 SYSTEM: All 12 units operational — Response network online</span>
+      <span>🔴 CRITICAL: Structure fire at Rizal Ave — Units dispatched</span>
+      <span>🟡 ACTIVE: Multi-vehicle accident, EDSA Northbound</span>
+      <span>🟢 RESOLVED: Medical emergency at BGC — Patient stabilized</span>
+      <span>🔴 CRITICAL: Flooding reported at Pasig River banks</span>
+      <span>🟡 ACTIVE: Power outage affecting 3 barangays in Makati</span>
+      <span>📡 SYSTEM: All 12 units operational — Response network online</span>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">RAPID<span>AID</span> <span style="font-size:13px;color:var(--muted);font-weight:400;letter-spacing:0.08em">EMERGENCY RESPONSE</span></div>
+  <div style="display:flex;align-items:center;gap:24px;">
+    <div id="supabase-status" style="font-size:12px;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;">
+      ● DEMO MODE
+    </div>
+    <div class="system-status">
+      <div class="status-dot"></div>
+      SYSTEM OPERATIONAL
+    </div>
+    <div style="font-size:12px;font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;color:var(--muted)" id="clock"></div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <button class="nav-btn active" onclick="showPage('dashboard')">📊 Dashboard</button>
+  <button class="nav-btn" onclick="showPage('incidents')">🚨 Incidents</button>
+  <button class="nav-btn" onclick="showPage('report')">📝 Report Incident</button>
+  <button class="nav-btn" onclick="showPage('units')">🚒 Response Units</button>
+  <button class="nav-btn" onclick="showPage('config')">⚙ Database</button>
+</nav>
+
+<main>
+
+  <!-- ═══ DASHBOARD ═══ -->
+  <div class="page active" id="page-dashboard">
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card critical">
+        <div class="stat-label">Critical</div>
+        <div class="stat-value" id="stat-critical">—</div>
+        <div class="stat-sub">Requiring immediate response</div>
+      </div>
+      <div class="stat-card active">
+        <div class="stat-label">Active</div>
+        <div class="stat-value" id="stat-active">—</div>
+        <div class="stat-sub">Currently in progress</div>
+      </div>
+      <div class="stat-card resolved">
+        <div class="stat-label">Resolved</div>
+        <div class="stat-value" id="stat-resolved">—</div>
+        <div class="stat-sub">Closed today</div>
+      </div>
+      <div class="stat-card units">
+        <div class="stat-label">Units</div>
+        <div class="stat-value" id="stat-units">—</div>
+        <div class="stat-sub">Deployed / Total</div>
+      </div>
+    </div>
+
+    <div class="content-grid">
+      <!-- Left: table + map -->
+      <div>
+        <div class="panel" style="margin-bottom:24px;">
+          <div class="panel-head">
+            <div class="panel-title">🔴 Recent Incidents</div>
+            <button class="btn btn-secondary btn-sm" onclick="loadIncidents()">↻ Refresh</button>
+          </div>
+          <div id="dashboard-incidents">
+            <div class="loading"><div class="spinner"></div> LOADING INCIDENTS…</div>
+          </div>
+        </div>
+
+        <!-- Map -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">📍 Incident Map</div>
+            <span style="font-size:11px;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.1em;">LIVE POSITIONS</span>
+          </div>
+          <div class="map-box">
+            <div class="map-grid"></div>
+            <div class="map-dot red" style="top:35%;left:28%;" title="Structure Fire"></div>
+            <div class="map-dot amber" style="top:55%;left:55%;" title="Traffic Accident"></div>
+            <div class="map-dot blue" style="top:25%;left:65%;" title="Unit Alpha-1"></div>
+            <div class="map-dot amber" style="top:65%;left:35%;" title="Flooding"></div>
+            <div class="map-dot blue" style="top:45%;left:75%;" title="Unit Bravo-3"></div>
+            <div style="position:absolute;bottom:12px;left:16px;display:flex;gap:16px;font-size:11px;font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;">
+              <span style="color:var(--red)">● CRITICAL</span>
+              <span style="color:var(--amber)">● ACTIVE</span>
+              <span style="color:#60A5FA">● UNIT</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: activity + quick report -->
+      <div>
+        <div class="panel" style="margin-bottom:24px;">
+          <div class="panel-head">
+            <div class="panel-title">⚡ Activity Log</div>
+          </div>
+          <div id="activity-feed">
+            <div class="activity-item">
+              <div class="activity-icon fire">🔥</div>
+              <div>
+                <div class="activity-text">Structure fire reported at <strong>Rizal Avenue</strong>. Units Alpha-1 and Bravo-2 dispatched.</div>
+                <div class="activity-time">2 MIN AGO</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-icon medical">🚑</div>
+              <div>
+                <div class="activity-text">Medical emergency — cardiac arrest at <strong>Makati Medical Center</strong>. EMS en route.</div>
+                <div class="activity-time">8 MIN AGO</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-icon police">🚔</div>
+              <div>
+                <div class="activity-text">Multi-vehicle collision on <strong>EDSA Northbound</strong>. Traffic management deployed.</div>
+                <div class="activity-time">15 MIN AGO</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-icon resolve">✅</div>
+              <div>
+                <div class="activity-text">Incident <strong>#INC-2847</strong> resolved. Chemical spill contained at Port Area.</div>
+                <div class="activity-time">32 MIN AGO</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <div class="activity-icon fire">🌊</div>
+              <div>
+                <div class="activity-text">Flash flood warning issued for <strong>Pasig River</strong> basin. Evacuation in progress.</div>
+                <div class="activity-time">45 MIN AGO</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Report -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">⚡ Quick Report</div>
+          </div>
+          <div style="padding:20px;">
+            <div class="form-group">
+              <label>Incident Type</label>
+              <select id="q-type">
+                <option value="Fire">🔥 Fire</option>
+                <option value="Medical">🚑 Medical</option>
+                <option value="Accident">🚗 Traffic Accident</option>
+                <option value="Flood">🌊 Flood</option>
+                <option value="Other">⚠ Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Location</label>
+              <input type="text" id="q-location" placeholder="Street address or landmark…" />
+            </div>
+            <div class="form-group">
+              <label>Priority</label>
+              <select id="q-priority">
+                <option value="Critical">🔴 Critical</option>
+                <option value="High">🟡 High</option>
+                <option value="Medium">🔵 Medium</option>
+                <option value="Low">🟢 Low</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="quickReport()">
+              🚨 DISPATCH ALERT
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ INCIDENTS ═══ -->
+  <div class="page" id="page-incidents">
+    <div class="section-header">
+      <div class="section-title">All Incidents</div>
+      <div style="display:flex;gap:8px;">
+        <select id="filter-status" onchange="loadIncidents()" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:8px 14px;font-size:13px;">
+          <option value="">All Status</option>
+          <option value="Pending">Pending</option>
+          <option value="Active">Active</option>
+          <option value="Dispatched">Dispatched</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+        <select id="filter-priority" onchange="loadIncidents()" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:8px 14px;font-size:13px;">
+          <option value="">All Priority</option>
+          <option value="Critical">Critical</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="loadIncidents()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div id="incidents-table">
+        <div class="loading"><div class="spinner"></div> LOADING…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ REPORT INCIDENT ═══ -->
+  <div class="page" id="page-report">
+    <div style="max-width:640px;">
+      <div class="section-header">
+        <div class="section-title">Report New Incident</div>
+      </div>
+      <div class="panel">
+        <div style="padding:28px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div class="form-group">
+              <label>Incident Type *</label>
+              <select id="r-type">
+                <option value="Fire">🔥 Fire</option>
+                <option value="Medical">🚑 Medical Emergency</option>
+                <option value="Accident">🚗 Traffic Accident</option>
+                <option value="Flood">🌊 Flood / Water</option>
+                <option value="Earthquake">🌍 Earthquake</option>
+                <option value="Chemical">☣ Chemical Hazard</option>
+                <option value="Crime">🚔 Crime in Progress</option>
+                <option value="Other">⚠ Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Priority *</label>
+              <select id="r-priority">
+                <option value="Critical">🔴 Critical — Immediate threat to life</option>
+                <option value="High">🟡 High — Serious risk</option>
+                <option value="Medium">🔵 Medium — Moderate risk</option>
+                <option value="Low">🟢 Low — Minor incident</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Incident Title *</label>
+            <input type="text" id="r-title" placeholder="Brief description of the incident…" />
+          </div>
+          <div class="form-group">
+            <label>Location / Address *</label>
+            <input type="text" id="r-location" placeholder="Street, Barangay, City…" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div class="form-group">
+              <label>Reporter Name</label>
+              <input type="text" id="r-reporter" placeholder="Your name…" />
+            </div>
+            <div class="form-group">
+              <label>Contact Number</label>
+              <input type="tel" id="r-contact" placeholder="+63 9XX XXX XXXX" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="r-description" placeholder="Provide additional details about the incident, number of casualties, current situation…"></textarea>
+          </div>
+          <div style="display:flex;gap:12px;margin-top:8px;">
+            <button class="btn btn-primary" onclick="submitIncident()">🚨 SUBMIT INCIDENT REPORT</button>
+            <button class="btn btn-secondary" onclick="clearForm()">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ UNITS ═══ -->
+  <div class="page" id="page-units">
+    <div class="section-header">
+      <div class="section-title">Response Units</div>
+    </div>
+    <div id="units-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;">
+      <!-- JS rendered -->
+    </div>
+  </div>
+
+  <!-- ═══ CONFIG ═══ -->
+  <div class="page" id="page-config">
+    <div style="max-width:640px;">
+      <div class="section-header">
+        <div class="section-title">⚙ Supabase Configuration</div>
+      </div>
+      <div class="config-panel">
+        <p style="font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6;">
+          Connect your own Supabase project to persist incident data. You'll need your <strong style="color:var(--text)">Project URL</strong> and <strong style="color:var(--text)">Anon Key</strong> from the Supabase dashboard.
+        </p>
+        <div class="form-group">
+          <label>Supabase Project URL</label>
+          <input type="text" id="sb-url" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+        </div>
+        <div class="form-group">
+          <label>Supabase Anon Key</label>
+          <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…" />
+        </div>
+        <button class="btn btn-primary" onclick="connectSupabase()">⚡ CONNECT DATABASE</button>
+        <button class="btn btn-secondary" style="margin-left:12px;" onclick="disconnectSupabase()">Disconnect</button>
+      </div>
+
+      <div class="config-panel">
+        <div class="panel-title" style="margin-bottom:16px;">📋 Database Schema</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Run this SQL in your Supabase SQL Editor to create the required tables:</p>
+        <pre style="background:var(--surface-3);border:1px solid var(--border);padding:16px;font-size:12px;color:#93C5FD;overflow-x:auto;line-height:1.6;"><code>-- Incidents table
+CREATE TABLE incidents (
+  id BIGSERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  type TEXT NOT NULL,
+  priority TEXT NOT NULL,
+  status TEXT DEFAULT 'Pending',
+  location TEXT NOT NULL,
+  reporter_name TEXT,
+  contact TEXT,
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Units table
+CREATE TABLE response_units (
+  id BIGSERIAL PRIMARY KEY,
+  unit_name TEXT NOT NULL,
+  unit_type TEXT NOT NULL,
+  status TEXT DEFAULT 'Available',
+  location TEXT,
+  personnel INT DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Enable RLS (optional)
+ALTER TABLE incidents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE response_units ENABLE ROW LEVEL SECURITY;
+
+-- Allow public access for demo
+CREATE POLICY "Public access"
+  ON incidents FOR ALL USING (true);
+CREATE POLICY "Public access"
+  ON response_units FOR ALL USING (true);
+
+-- Sample units
+INSERT INTO response_units (unit_name, unit_type, status, location, personnel)
+VALUES
+  ('Alpha-1', 'Fire', 'Available', 'Station 1 - Manila', 6),
+  ('Bravo-2', 'Medical', 'Deployed', 'En Route - Makati', 4),
+  ('Charlie-3', 'Police', 'Available', 'Precinct 5 - BGC', 8),
+  ('Delta-4', 'Rescue', 'Deployed', 'Scene - EDSA', 5),
+  ('Echo-5', 'Fire', 'Available', 'Station 3 - Pasig', 6),
+  ('Foxtrot-6', 'Medical', 'Available', 'Station 2 - QC', 4);</code></pre>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- TOAST -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ─── TYPES & STATE ─────────────────────────────────────────────
+const state = {
+  supabase: null,
+  incidents: [],
+  units: [],
+  isConnected: false,
+};
+
+// Demo data (used when Supabase not connected)
+const demoIncidents = [
+  { id: 1, title: 'Structure Fire — Commercial Building', type: 'Fire', priority: 'Critical', status: 'Active', location: 'Rizal Avenue, Manila', reporter_name: 'Juan Santos', created_at: new Date(Date.now()-120000).toISOString(), description: 'Multi-story building fire, 3rd floor.' },
+  { id: 2, title: 'Multi-Vehicle Collision', type: 'Accident', priority: 'High', status: 'Dispatched', location: 'EDSA Northbound, Quezon City', reporter_name: 'Maria Cruz', created_at: new Date(Date.now()-900000).toISOString(), description: '5 vehicles involved, 2 injured.' },
+  { id: 3, title: 'Flash Flood — Residential Area', type: 'Flood', priority: 'High', status: 'Active', location: 'Pasig River Banks, Pasig City', reporter_name: 'Pedro Reyes', created_at: new Date(Date.now()-2700000).toISOString(), description: 'Water level rising, residents evacuating.' },
+  { id: 4, title: 'Cardiac Arrest Emergency', type: 'Medical', priority: 'Critical', status: 'Dispatched', location: 'Makati Medical Center, Makati', reporter_name: 'Ana Lim', created_at: new Date(Date.now()-480000).toISOString(), description: 'Patient unresponsive, CPR in progress.' },
+  { id: 5, title: 'Chemical Spill — Port Area', type: 'Chemical', priority: 'High', status: 'Resolved', location: 'Manila South Harbor', reporter_name: 'Carlos Dela Cruz', created_at: new Date(Date.now()-4500000).toISOString(), description: 'Industrial chemical contained.' },
+  { id: 6, title: 'Power Outage — 3 Barangays', type: 'Other', priority: 'Medium', status: 'Active', location: 'Barangay Poblacion, Makati', reporter_name: 'Lisa Garcia', created_at: new Date(Date.now()-1800000).toISOString(), description: 'Transformer failure, estimated 3hr outage.' },
+];
+
+const demoUnits = [
+  { id: 1, unit_name: 'Alpha-1', unit_type: 'Fire', status: 'Available', location: 'Station 1 - Manila', personnel: 6 },
+  { id: 2, unit_name: 'Bravo-2', unit_type: 'Medical', status: 'Deployed', location: 'En Route - Makati', personnel: 4 },
+  { id: 3, unit_name: 'Charlie-3', unit_type: 'Police', status: 'Available', location: 'Precinct 5 - BGC', personnel: 8 },
+  { id: 4, unit_name: 'Delta-4', unit_type: 'Rescue', status: 'Deployed', location: 'Scene - EDSA', personnel: 5 },
+  { id: 5, unit_name: 'Echo-5', unit_type: 'Fire', status: 'Available', location: 'Station 3 - Pasig', personnel: 6 },
+  { id: 6, unit_name: 'Foxtrot-6', unit_type: 'Medical', status: 'Available', location: 'Station 2 - QC', personnel: 4 },
+];
+
+// ─── SUPABASE ──────────────────────────────────────────────────
+function connectSupabase() {
+  const url = document.getElementById('sb-url').value.trim();
+  const key = document.getElementById('sb-key').value.trim();
+  if (!url || !key) { toast('Missing credentials', 'Enter both Project URL and Anon Key.', true); return; }
+  try {
+    state.supabase = window.supabase.createClient(url, key);
+    state.isConnected = true;
+    localStorage.setItem('sb_url', url);
+    localStorage.setItem('sb_key', key);
+    document.getElementById('supabase-status').innerHTML = '🟢 SUPABASE CONNECTED';
+    document.getElementById('supabase-status').style.color = 'var(--green)';
+    toast('Connected!', 'Supabase database connected successfully.');
+    loadIncidents();
+    loadUnits();
+  } catch(e) {
+    toast('Connection failed', e.message, true);
+  }
+}
+
+function disconnectSupabase() {
+  state.supabase = null;
+  state.isConnected = false;
+  localStorage.removeItem('sb_url');
+  localStorage.removeItem('sb_key');
+  document.getElementById('supabase-status').innerHTML = '● DEMO MODE';
+  document.getElementById('supabase-status').style.color = 'var(--muted)';
+  toast('Disconnected', 'Now running in demo mode.');
+  loadIncidents();
+  loadUnits();
+}
+
+// Auto-connect from localStorage
+window.addEventListener('load', () => {
+  const url = localStorage.getItem('sb_url');
+  const key = localStorage.getItem('sb_key');
+  if (url && key) {
+    document.getElementById('sb-url').value = url;
+    document.getElementById('sb-key').value = key;
+    connectSupabase();
+  } else {
+    loadIncidents();
+    loadUnits();
+  }
+});
+
+// ─── DATA LOADING ──────────────────────────────────────────────
+async function loadIncidents() {
+  let data = [];
+  if (state.isConnected && state.supabase) {
+    try {
+      let query = state.supabase.from('incidents').select('*').order('created_at', { ascending: false });
+      const statusFilter = document.getElementById('filter-status')?.value;
+      const priorityFilter = document.getElementById('filter-priority')?.value;
+      if (statusFilter) query = query.eq('status', statusFilter);
+      if (priorityFilter) query = query.eq('priority', priorityFilter);
+      const { data: rows, error } = await query;
+      if (error) throw error;
+      data = rows;
+    } catch(e) {
+      toast('Fetch error', e.message, true);
+      data = demoIncidents;
+    }
+  } else {
+    // Apply demo filters
+    data = [...demoIncidents];
+    const sf = document.getElementById('filter-status')?.value;
+    const pf = document.getElementById('filter-priority')?.value;
+    if (sf) data = data.filter(i => i.status === sf);
+    if (pf) data = data.filter(i => i.priority === pf);
+  }
+
+  state.incidents = data;
+  renderIncidentTable('dashboard-incidents', data.slice(0, 5), true);
+  renderIncidentTable('incidents-table', data, false);
+  updateStats(data);
+}
+
+async function loadUnits() {
+  let data = [];
+  if (state.isConnected && state.supabase) {
+    try {
+      const { data: rows, error } = await state.supabase.from('response_units').select('*');
+      if (error) throw error;
+      data = rows;
+    } catch(e) { data = demoUnits; }
+  } else { data = demoUnits; }
+  state.units = data;
+  renderUnits(data);
+  const deployed = data.filter(u => u.status === 'Deployed').length;
+  document.getElementById('stat-units').textContent = `${deployed}/${data.length}`;
+}
+
+// ─── RENDERING ─────────────────────────────────────────────────
+function renderIncidentTable(containerId, incidents, compact) {
+  const el = document.getElementById(containerId);
+  if (!incidents.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📭</div><div class="empty-text">NO INCIDENTS FOUND</div></div>`;
+    return;
+  }
+  el.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Incident</th>
+          <th>Type</th>
+          <th>Priority</th>
+          <th>Status</th>
+          ${compact ? '' : '<th>Reporter</th>'}
+          <th>Time</th>
+          ${compact ? '' : '<th>Actions</th>'}
+        </tr>
+      </thead>
+      <tbody>
+        ${incidents.map(inc => `
+          <tr onclick="viewIncident(${inc.id})">
+            <td><span class="incident-id">#${String(inc.id).padStart(4,'0')}</span></td>
+            <td>
+              <div class="incident-title">${esc(inc.title)}</div>
+              <div class="incident-loc">📍 ${esc(inc.location)}</div>
+            </td>
+            <td><span class="badge badge-medium">${esc(inc.type)}</span></td>
+            <td><span class="badge badge-${inc.priority.toLowerCase()}">${esc(inc.priority)}</span></td>
+            <td><span class="badge badge-${inc.status.toLowerCase()}">${esc(inc.status)}</span></td>
+            ${compact ? '' : `<td style="font-size:13px;">${esc(inc.reporter_name||'—')}</td>`}
+            <td style="font-size:12px;color:var(--muted);font-family:'Barlow Condensed',sans-serif;">${timeAgo(inc.created_at)}</td>
+            ${compact ? '' : `<td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();updateStatus(${inc.id},'Active')">Activate</button>
+                <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();updateStatus(${inc.id},'Resolved')">Resolve</button>
+              </div>
+            </td>`}
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function updateStats(data) {
+  document.getElementById('stat-critical').textContent = data.filter(i => i.priority === 'Critical' && i.status !== 'Resolved').length;
+  document.getElementById('stat-active').textContent = data.filter(i => ['Active','Dispatched'].includes(i.status)).length;
+  document.getElementById('stat-resolved').textContent = data.filter(i => i.status === 'Resolved').length;
+}
+
+function renderUnits(units) {
+  const el = document.getElementById('units-grid');
+  const icons = { Fire:'🔥', Medical:'🚑', Police:'🚔', Rescue:'⛑', Other:'🚒' };
+  const statusColors = { Available:'var(--green)', Deployed:'var(--amber)', Offline:'var(--red)' };
+  el.innerHTML = units.map(u => `
+    <div class="panel" style="padding:24px;cursor:default;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:900;letter-spacing:0.05em;">${icons[u.unit_type]||'🚒'} ${esc(u.unit_name)}</div>
+        <span class="badge" style="background:transparent;border:1px solid ${statusColors[u.status]};color:${statusColors[u.status]}">${esc(u.status)}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:6px;">${esc(u.unit_type)} UNIT</div>
+      <div style="font-size:13px;margin-bottom:6px;">📍 ${esc(u.location||'—')}</div>
+      <div style="font-size:13px;color:var(--muted);">👥 ${u.personnel} personnel</div>
+    </div>
+  `).join('');
+}
+
+// ─── ACTIONS ───────────────────────────────────────────────────
+async function submitIncident() {
+  const title = document.getElementById('r-title').value.trim();
+  const location = document.getElementById('r-location').value.trim();
+  if (!title || !location) { toast('Required fields', 'Please fill in title and location.', true); return; }
+
+  const incident = {
+    title,
+    type: document.getElementById('r-type').value,
+    priority: document.getElementById('r-priority').value,
+    status: 'Pending',
+    location,
+    reporter_name: document.getElementById('r-reporter').value.trim(),
+    contact: document.getElementById('r-contact').value.trim(),
+    description: document.getElementById('r-description').value.trim(),
+    created_at: new Date().toISOString(),
+  };
+
+  if (state.isConnected && state.supabase) {
+    const { error } = await state.supabase.from('incidents').insert([incident]);
+    if (error) { toast('Save failed', error.message, true); return; }
+  } else {
+    incident.id = Date.now();
+    demoIncidents.unshift(incident);
+  }
+
+  toast('Incident Reported!', `${incident.type} incident at ${incident.location} has been logged.`);
+  clearForm();
+  loadIncidents();
+  showPage('incidents');
+}
+
+async function quickReport() {
+  const location = document.getElementById('q-location').value.trim();
+  if (!location) { toast('Location required', 'Enter incident location.', true); return; }
+
+  const incident = {
+    title: `${document.getElementById('q-type').value} Incident`,
+    type: document.getElementById('q-type').value,
+    priority: document.getElementById('q-priority').value,
+    status: 'Pending',
+    location,
+    created_at: new Date().toISOString(),
+  };
+
+  if (state.isConnected && state.supabase) {
+    const { error } = await state.supabase.from('incidents').insert([incident]);
+    if (error) { toast('Save failed', error.message, true); return; }
+  } else {
+    incident.id = Date.now();
+    demoIncidents.unshift(incident);
+  }
+
+  document.getElementById('q-location').value = '';
+  toast('Alert Dispatched!', `${incident.type} — ${incident.location}`);
+  loadIncidents();
+}
+
+async function updateStatus(id, newStatus) {
+  if (state.isConnected && state.supabase) {
+    const { error } = await state.supabase.from('incidents').update({ status: newStatus }).eq('id', id);
+    if (error) { toast('Update failed', error.message, true); return; }
+  } else {
+    const inc = demoIncidents.find(i => i.id === id);
+    if (inc) inc.status = newStatus;
+  }
+  toast('Status Updated', `Incident #${String(id).padStart(4,'0')} → ${newStatus}`);
+  loadIncidents();
+}
+
+function viewIncident(id) {
+  const inc = state.incidents.find(i => i.id === id);
+  if (!inc) return;
+  // Simple modal-style alert for now
+  toast(`#${String(id).padStart(4,'0')} — ${inc.type}`, `${inc.location} | Priority: ${inc.priority} | ${inc.description||'No description.'}`);
+}
+
+function clearForm() {
+  ['r-title','r-location','r-reporter','r-contact','r-description'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+
+// ─── NAVIGATION ────────────────────────────────────────────────
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  const idx = ['dashboard','incidents','report','units','config'].indexOf(page);
+  document.querySelectorAll('.nav-btn')[idx]?.classList.add('active');
+  if (page === 'incidents') loadIncidents();
+  if (page === 'units') loadUnits();
+  if (page === 'dashboard') { loadIncidents(); loadUnits(); }
+}
+
+// ─── UTILS ─────────────────────────────────────────────────────
+function esc(str) { return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function timeAgo(dateStr) {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'JUST NOW';
+  if (mins < 60) return `${mins}M AGO`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}H AGO`;
+  return `${Math.floor(hrs/24)}D AGO`;
+}
+
+function toast(title, msg, isError = false) {
+  const container = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' error' : '');
+  el.innerHTML = `<div class="toast-title">${title}</div><div style="color:var(--muted);font-size:12px;">${msg}</div>`;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// Clock
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('en-PH', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+</script>
+</body>
+</html>
